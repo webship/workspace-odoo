@@ -95,7 +95,9 @@ project (`stop` takes no `-y`), `bash cmd-tools-backup-<folder>.sh <name>`,
 `bash cmd-tools-clone.sh <name> --to <new>`, `bash cmd-tools-remove.sh <name>`,
 `bash cmd-tools-testing.sh <name>` (the testing stack, with the Odoo step pack).
 `ddev export-db --file=…` and `ddev import-db --file=…` work on the PostgreSQL database as on any
-other; the files Odoo stores (attachments) are in the `odoo_data` volume of the project.
+other; the files Odoo stores (attachments) are in the `odoo_data` volume of the project. A backup
+of the folder holds them too: its dump, `<archive>-db.odoo.tar`, is the database and the data
+directory, and a Restore puts both back (the Odoo container must be running for the backup).
 
 ## Rules
 

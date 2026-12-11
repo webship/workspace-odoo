@@ -124,6 +124,7 @@ it. The plugin keeps the shape of the reference and changes only this:
 | Install | `wp core install` | `odoo-bin -i <apps>` on the database, then the workspace account is set on the administrator |
 | Accounts | WP-CLI | A script run in the Odoo shell (`scripts/odoo-accounts.py`) |
 | Users menu of the row | Reads the project type | Does not apply (no project type): `cmd-tools-odoo-cli.sh --add-users`, or `cmd-tools-add-users.sh <name> odoo` |
+| Backup and Restore | The project folder and DDEV's database dump | The same, and the data directory: the filestore (attachments, images of products and contacts) lives in the `odoo_data` volume, so the plugin answers the core's database hook (`odoo_export_db`, `odoo_import_db`, `odoo_db_extension`): the dump beside the archive is `<archive>-db.odoo.tar`, the database (`db.sql.gz`) with the data directory (`data.tar`, without the sessions), and a Restore puts both back. A `.sql.gz` (the safety dump before a remove or a clone) is the database alone. Needs a Workspace whose core has the hook (`fun-project-db.sh`); on an older one a backup holds the database only |
 
 ## The commands
 
