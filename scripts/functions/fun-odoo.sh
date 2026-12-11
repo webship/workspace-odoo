@@ -463,3 +463,81 @@ PYEOF
     ( add_odoo_users > /dev/null ) && echo "  the default accounts are on the site (${users[*]})" ;
   fi
 }
+
+# ---- Backups that hold the filestore (#18) ------------------------------------------------------
+#
+# Odoo keeps its data directory (/var/lib/odoo: the filestore with the attachments and the images,
+# the apps it was given) in the named volume odoo_data, which neither the archive of the project folder
+# nor `ddev export-db` holds, and which the remove deletes. The core's database hook
+# (core/scripts/functions/fun-project-db.sh, PLUGINS.md "A platform that keeps its own database")
+# asks this plugin for the dump of an Odoo project: a backup, a Restore from the backups list, the
+# row's export and Import, the safety dump before a remove and a clone. The plugin's own dump is one
+# file, <name>.odoo.tar: the database as `ddev export-db` writes it (db.sql.gz) and the data directory
+# (data.tar, without the sessions). A name ending in .sql.gz still asks for the database alone.
+
+# The extension of the plugin's own dumps.
+function odoo_db_extension() { echo '.odoo.tar' ; }
+
+# The Odoo container of the project in the current folder, as the compose file names it.
+function odoo_container() {
+  local name ;
+  name="$(awk -F': *' '/^name:/ { gsub(/["'\''[:space:]]/, "", $2) ; print $2 ; exit }' .ddev/config.yaml 2>/dev/null)" ;
+  [ -n "${name}" ] || name="$(basename "${PWD}")" ;
+  echo "ddev-${name}-odoo" ;
+}
+
+# Write the project's dump to <file>: the database alone for *.sql.gz, else database and data directory.
+function odoo_export_db() {
+  local file="$1" ctr tmp rc=0 ;
+  case "${file}" in
+    *.sql.gz) ddev export-db --file="${file}" ; return $? ;;
+  esac
+  ctr="$(odoo_container)" ;
+  if [ "$(docker inspect -f '{{.State.Running}}' "${ctr}" 2>/dev/null)" != 'true' ] ; then
+    echo "The Odoo container ${ctr} is not running: start the project, then back it up (its filestore is in that container's volume)." >&2 ;
+    return 1 ;
+  fi
+  tmp="$(mktemp -d)" || return 1 ;
+  if ! ddev export-db --file="${tmp}/db.sql.gz" || ! gzip -t "${tmp}/db.sql.gz" 2> /dev/null ; then
+    echo "The database dump of the Odoo site failed or is not whole: nothing was written to ${file##*/}." >&2 ;
+    rm -rf "${tmp}" ; return 1 ;
+  fi
+  if ! docker exec "${ctr}" tar -C /var/lib/odoo --exclude=./sessions -cf - . > "${tmp}/data.tar" || ! tar -tf "${tmp}/data.tar" > /dev/null 2>&1 ; then
+    echo "The Odoo data directory (/var/lib/odoo in ${ctr}) could not be read: nothing was written to ${file##*/}." >&2 ;
+    rm -rf "${tmp}" ; return 1 ;
+  fi
+  tar -C "${tmp}" -cf "${file}" db.sql.gz data.tar || rc=1 ;
+  [ "${rc}" -eq 0 ] && echo "  the Odoo dump holds the database and the data directory: $(tar -tf "${tmp}/data.tar" | grep -c '^\./filestore/.*[^/]$') file(s) of the filestore." ;
+  rm -rf "${tmp}" ;
+  [ "${rc}" -eq 0 ] || { rm -f "${file}" ; echo "${file##*/} could not be written." >&2 ; } ;
+  return "${rc}" ;
+}
+
+# Put <file> back: a *.sql.gz as the database alone; the plugin's own dump as the database and the data
+# directory. Both parts are checked first, and nothing is touched when one is not whole.
+function odoo_import_db() {
+  local file="$1" ctr tmp ;
+  case "${file}" in
+    *.sql.gz) ddev import-db --file="${file}" ; return $? ;;
+  esac
+  tmp="$(mktemp -d)" || return 1 ;
+  if ! tar -C "${tmp}" -xf "${file}" db.sql.gz data.tar 2> /dev/null || ! gzip -t "${tmp}/db.sql.gz" 2> /dev/null || ! tar -tf "${tmp}/data.tar" > /dev/null 2>&1 ; then
+    echo "${file##*/} is not a whole Odoo dump (db.sql.gz and data.tar): nothing was replaced." >&2 ;
+    rm -rf "${tmp}" ; return 1 ;
+  fi
+  echo "Replacing the database and the data directory (filestore) of the Odoo site with ${file##*/}." ;
+  if ! ddev import-db --file="${tmp}/db.sql.gz" ; then
+    rm -rf "${tmp}" ; return 1 ;
+  fi
+  ctr="$(odoo_container)" ;
+  # The import stops Odoo and starts it again (the hooks of .ddev/config.odoo.yaml); the data directory is
+  # put back by the Odoo user, in the running container, then Odoo starts again on both.
+  docker start "${ctr}" > /dev/null 2>&1 ;
+  if ! docker exec -i "${ctr}" sh -c 'rm -rf /var/lib/odoo/filestore && tar -C /var/lib/odoo -xf -' < "${tmp}/data.tar" ; then
+    echo "The database was put back, and the data directory could not be: its files are in ${file##*/} (data.tar)." >&2 ;
+    rm -rf "${tmp}" ; return 1 ;
+  fi
+  rm -rf "${tmp}" ;
+  docker restart "${ctr}" > /dev/null ;
+  echo "  the database and the data directory are back." ;
+}
