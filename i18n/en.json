@@ -1,0 +1,11 @@
+[
+  "--install --add-users` from a sites folder (dev, test, sandboxes, demos),",
+  ".ddev.site (the login at /web/login).",
+  "\"` runs odoo-bin on its database,",
+  "` says what the site is; `--run \"",
+  "` sets up webship-js with the Odoo step pack; `--run` runs the suite.",
+  "`bash cmd-odoo-project.sh",
+  "`bash cmd-tools-odoo-cli.sh",
+  "`bash cmd-tools-testing.sh",
+  "in containers like every other project, at https://"
+]
