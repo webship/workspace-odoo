@@ -1,5 +1,9 @@
 # @webship.co/workspace-odoo
 
+<!-- links:start -->
+**Links:** [npm](https://www.npmjs.com/package/@webship.co/workspace-odoo) · [GitHub](https://github.com/webship/workspace-odoo) · [Issues](https://github.com/webship/workspace-odoo/issues) · [Releases](https://github.com/webship/workspace-odoo/releases) · [Docs](https://webship.co/docs/webship-workspace/1.0.x/plugins/odoo) · [Webship Workspace](https://webship.co/docs/webship-workspace/1.0.x)
+<!-- links:end -->
+
 Odoo Community for the [Webship Workspace](https://github.com/webship/workspace) dashboard: a
 builder that makes a real Odoo site in containers, an odoo-bin tool for the sites it built, the
 default accounts, the [Odoo step pack](https://github.com/webship/odoo-steps) wired into the
@@ -18,15 +22,17 @@ The plugin is made from the reference platform plugin,
 [`@webship.co/workspace-wordpress`](https://github.com/webship/workspace-wordpress); what differs is
 what Odoo needs, see [What is different from a PHP platform](#what-is-different-from-a-php-platform).
 
-## Use it
+## Install
 
 ```bash
 cd ~/workspace
-bash core/scripts/plugins.sh --require github:webship/workspace-odoo   # npm install into the dashboard
+bash core/scripts/plugins.sh --require @webship.co/workspace-odoo   # npm install into the dashboard
 bash core/scripts/plugins.sh --activate odoo                            # plugins.odoo in settings.yml
 bash core/scripts/plugins.sh --install odoo                             # commands, functions, args, AI items
 bash core/scripts/plugins.sh --configure odoo                           # nothing to configure: it has no settings file
 ```
+
+Or the same steps with the core's command line, from the workspace: `webship-workspace plugin require odoo --with-needs`, then `plugin activate`, `plugin install` (and `plugin configure`) with the same name.
 
 The same four steps are buttons on the dashboard's **Settings → Plugins** page. `--install` is
 idempotent. `--uninstall` removes what it placed; an AI item you edited stays.
@@ -125,6 +131,20 @@ it. The plugin keeps the shape of the reference and changes only this:
 | Accounts | WP-CLI | A script run in the Odoo shell (`scripts/odoo-accounts.py`) |
 | Users menu of the row | Reads the project type | Does not apply (no project type): `cmd-tools-odoo-cli.sh --add-users`, or `cmd-tools-add-users.sh <name> odoo` |
 | Backup and Restore | The project folder and DDEV's database dump | The same, and the data directory: the filestore (attachments, images of products and contacts) lives in the `odoo_data` volume, so the plugin answers the core's database hook (`odoo_export_db`, `odoo_import_db`, `odoo_db_extension`): the dump beside the archive is `<archive>-db.odoo.tar`, the database (`db.sql.gz`) with the data directory (`data.tar`, without the sessions), and a Restore puts both back. A `.sql.gz` (the safety dump before a remove or a clone) is the database alone. Needs a Workspace whose core has the hook (`fun-project-db.sh`); on an older one a backup holds the database only |
+
+## Users and roles
+
+The accounts the plugin makes on a site, the ones a scenario signs in as, each with a real role of Odoo (the build makes them with its own tools).
+
+| User | Role in Odoo | What they can do |
+| --- | --- | --- |
+| `administrator` | Administration: Settings | Everything |
+| `salesperson` | Sales: User (own documents only) | Own quotations, orders, leads |
+| `accountant` | Invoicing: Invoicing | Invoices and payments |
+| `employee` | Internal user (no app group) | Discuss, own employee data |
+| `portal` | Portal user | Website and /my only |
+
+Roles as Odoo documents them: https://www.odoo.com/documentation/18.0/applications/general/users/access_rights.html
 
 ## The commands
 
